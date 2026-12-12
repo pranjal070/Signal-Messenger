@@ -1,0 +1,19 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+# Local data
+backend/*.db
+backend/*.db-wal
+backend/*.db-shm
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/.env
+# Node
+frontend/node_modules/
+frontend/.next/
+frontend/.env.local
+frontend/next-env.d.ts
+frontend/tsconfig.tsbuildinfo
+.DS_Store

@@ -1,0 +1,99 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Signal-inspired design tokens (space separated RGB so Tailwind opacity modifiers work). */
+:root {
+  --accent: 44 107 237;          /* Signal ultramarine #2C6BED */
+  --accent-hover: 33 90 207;
+  --accent-soft: 228 237 253;
+  --surface: 255 255 255;
+  --sidebar: 255 255 255;
+  --panel: 255 255 255;
+  --line: 235 235 235;
+  --ink: 27 27 27;
+  --ink-2: 92 92 92;
+  --ink-3 : 138 138 138;
+  --bubble-out: 44 107 237;
+  --bubble-in: 233 233 233;
+  --bubble-in-text: 27 27 27;
+  --hover: 244 244 244;
+  --selected: 232 232 232;   /* Signal highlights the open chat in neutral gray */
+  color-scheme: light;
+}
+.dark {
+  --accent: 88 148 252;
+  --accent-hover: 118 168 255;
+  --accent-soft: 36 50 82;
+  --surface: 27 27 27;
+  --sidebar: 30 30 30;
+  --panel: 27 27 27;
+  --line: 56 56 56;
+  --ink: 244 244 244;
+  --ink-2: 190 190 190;
+  --ink-3: 140 140 140;
+  --bubble-out: 44 107 237;
+  --bubble-in: 59 59 59;
+  --bubble-in-text: 244 244 244;
+  --hover: 42 42 42;
+  --selected: 58 58 58;
+  color-scheme: dark;
+}
+
+html, body { height: 100%; }
+body {
+  @apply bg-surface text-ink antialiased;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overscroll-behavior: none;
+}
+
+* { scrollbar-width: thin; scrollbar-color: rgb(var(--ink-3) / .4) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgb(var(--ink-3) / .35); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--ink-3) / .6); }
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
+  .btn-primary { @apply btn bg-signal text-white hover:bg-signal-hover; }
+  .btn-ghost { @apply btn text-ink-2 hover:bg-hover; }
+  .btn-secondary { @apply btn bg-hover text-ink hover:bg-line; }
+  .btn-danger { @apply btn text-red-600 hover:bg-red-500/10; }
+  .icon-btn { @apply inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-hover hover:text-ink; }
+  .input { @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition focus:border-signal focus:ring-2 focus:ring-signal/20 placeholder:text-ink-3; }
+  .menu { @apply z-50 min-w-[190px] animate-pop rounded-xl border border-line bg-surface p-1 shadow-xl; }
+  .menu-item { @apply flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-hover; }
+}
+
+/* ---- login page animations ---- */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.fade-up { opacity: 0; animation: fadeUp .7s cubic-bezier(.2,.7,.2,1) forwards; }
+@keyframes wordIn { from { opacity: 0; transform: translateY(.35em); filter: blur(10px); } to { opacity: 1; transform: none; filter: blur(0); } }
+.word-in { animation: wordIn .6s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes shimmer { to { background-position: 200% center; } }
+.shimmer-text { background: linear-gradient(90deg, #7fb0ff, #c08bff, #ff7ab8, #ffb86b, #7fb0ff); background-size: 200% auto;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: wordIn .6s cubic-bezier(.2,.7,.2,1) both, shimmer 4s linear infinite; }
+@keyframes spinSlow { to { transform: rotate(360deg); } }
+.glow-border::before { content: ""; position: absolute; inset: -60%; background: conic-gradient(from 0deg, transparent 0 55%, #3a76f0 70%, #c08bff 82%, #ff7ab8 92%, transparent 100%);
+  animation: spinSlow 7s linear infinite; }
+.glow-border { box-shadow: 0 0 80px -20px rgba(80,120,255,.45); }
+@media (prefers-reduced-motion: reduce) { .fade-up, .word-in, .shimmer-text, .glow-border::before { animation: none !important; opacity: 1; } }
+
+/* ---- login page (blue panel + soft form) ---- */
+@keyframes wordReveal { from { opacity: 0; transform: translateY(.45em) scale(.96); filter: blur(10px); } to { opacity: 1; transform: none; filter: blur(0); } }
+.word-reveal { opacity: 0; animation: wordReveal .75s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes flow { to { background-position: 200% center; } }
+.grad-text { background: linear-gradient(90deg, #0b1b55 0%, #1d4fd8 30%, #5b5bff 50%, #1d4fd8 70%, #0b1b55 100%); background-size: 300% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: wordReveal .75s cubic-bezier(.2,.8,.2,1) forwards, flow 6s linear 1s infinite; }
+.mint-text { background: linear-gradient(90deg, #9bfff0, #ffffff, #7df3e1, #b9fff6, #9bfff0); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: wordReveal .75s cubic-bezier(.2,.8,.2,1) forwards, flow 4s linear 1s infinite; filter: drop-shadow(0 0 18px rgba(125,243,225,.45)); }
+.login-right { background: linear-gradient(135deg, #ffffff 0%, #f3f8ff 55%, #e3eeff 100%); }
+.dark .login-right { background: linear-gradient(135deg, rgb(var(--surface)) 0%, rgb(var(--surface)) 100%); }
+.login-form .input { border-radius: 14px; padding-top: .95rem; padding-bottom: .95rem; background: rgb(var(--surface)); border-color: rgb(var(--accent) / .22); box-shadow: 0 6px 18px -10px rgba(40,90,220,.35); }
+.login-form .input:focus { box-shadow: 0 0 0 4px rgb(var(--accent) / .16), 0 10px 24px -10px rgba(40,90,220,.5); }
+.login-form .btn-primary { position: relative; overflow: hidden; border-radius: 14px; font-size: 1rem; font-weight: 700; background: linear-gradient(180deg, #3b86ff, #1650ee); box-shadow: 0 14px 30px -10px rgba(22,80,238,.75), inset 0 1px 0 rgba(255,255,255,.25); transition: transform .15s, box-shadow .15s; }
+.login-form .btn-primary:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 18px 36px -10px rgba(22,80,238,.85), inset 0 1px 0 rgba(255,255,255,.25); }
+.login-form .btn-primary:not(:disabled)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%); transform: translateX(-120%); animation: sheen 3.2s ease-in-out 1.2s infinite; }
+@keyframes sheen { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .word-reveal, .grad-text, .mint-text { animation: none !important; opacity: 1; } .login-form .btn-primary::after { animation: none; } }
+
+.dark .grad-text { background-image: linear-gradient(90deg, #ffffff 0%, #8db4ff 30%, #b9a8ff 50%, #8db4ff 70%, #ffffff 100%); }
