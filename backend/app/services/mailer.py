@@ -122,6 +122,9 @@ def send_otp_email(to: str, code: str, purpose: str) -> None:
         except Exception:
             detail = ""
         log.error("Email API rejected the message: HTTP %s %s", exc.code, detail)
+        if exc.code == 401:  # shape of the configured key only (never the key itself) to help spot a bad paste
+            k = settings.BREVO_API_KEY
+            log.error("BREVO_API_KEY check: length=%d, starts_with_xkeysib=%s", len(k), k.startswith("xkeysib-"))
         raise HTTPException(503, "Couldn't send the verification email. Please try again later.")
     except (smtplib.SMTPException, OSError) as exc:  # never include the code in logs
         log.error("Email send failed: %s", type(exc).__name__)
