@@ -5,7 +5,6 @@
 ### *Say hello to privacy. Fast one-to-one and group messaging with requests, blocking and status privacy.*
 
 ![Project](https://img.shields.io/badge/PROJECT-SIGNAL_MESSENGER_CLONE-555555?style=for-the-badge)
-![Round](https://img.shields.io/badge/ARCFRONT-ROUND_2_ASSIGNMENT-2C6BED?style=for-the-badge)
 ![Tests](https://img.shields.io/badge/TESTS-196_CHECKS_PASSING-2EA44F?style=for-the-badge)
 
 ![Frontend](https://img.shields.io/badge/FRONTEND-NEXT.JS_14_·_TYPESCRIPT_·_TAILWIND-000000?style=for-the-badge)
