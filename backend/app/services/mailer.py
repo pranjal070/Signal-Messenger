@@ -2,8 +2,11 @@
 import html
 import logging
 from datetime import datetime, timedelta, timezone
+import json
 import smtplib
 import ssl
+import urllib.error
+import urllib.request
 from email.message import EmailMessage
 from email.utils import formataddr, parseaddr
 
@@ -69,15 +72,25 @@ def _send(msg: EmailMessage) -> None:
         server.send_message(msg)
 
 
-def send_otp_email(to: str, code: str, purpose: str) -> None:
-    """Send the OTP to exactly the address the user typed. Raises HTTPException(503) on failure."""
-    if not settings.smtp_configured:
-        if settings.DEV_LOG_OTP:  # explicit, development-only opt-in; impossible when ENV=production
-            print(f"[dev] OTP for {to} ({purpose}): {code}")
-            return
-        log.error("SMTP is not configured (SMTP_USER / SMTP_PASSWORD missing)")
-        raise HTTPException(503, "Email service isn't configured on the server. Please try again later.")
-    subject, page, text = render_otp_email(code, purpose, settings.OTP_TTL_MINUTES)
+def _send_brevo(to: str, subject: str, page: str, text: str) -> None:
+    """Send through Brevo's HTTPS API (port 443), for hosts that block SMTP. Standard library only."""
+    from_name, addr = parseaddr(settings.MAIL_FROM)
+    if not addr:
+        raise OSError("MAIL_FROM must be a verified sender address")
+    body = json.dumps({"sender": {"name": from_name or settings.APP_NAME, "email": addr}, "to": [{"email": to}],
+                       "subject": subject, "htmlContent": page, "textContent": text}).encode()
+    req = urllib.request.Request(settings.BREVO_API_URL, data=body, method="POST",
+                                 headers={"api-key": settings.BREVO_API_KEY, "content-type": "application/json",
+                                          "accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=15) as resp:  # raises HTTPError (an OSError) on 4xx/5xx
+        resp.read()
+
+
+def _deliver(to: str, subject: str, page: str, text: str) -> None:
+    """Pick the transport: Brevo HTTPS API when BREVO_API_KEY is set, otherwise SMTP."""
+    if settings.BREVO_API_KEY:
+        _send_brevo(to, subject, page, text)
+        return
     msg = EmailMessage()
     msg["Subject"] = subject
     name, addr = parseaddr(settings.MAIL_FROM)
@@ -85,13 +98,28 @@ def send_otp_email(to: str, code: str, purpose: str) -> None:
     msg["To"] = to
     msg.set_content(text)
     msg.add_alternative(page, subtype="html")
+    _send(msg)
+
+
+def send_otp_email(to: str, code: str, purpose: str) -> None:
+    """Send the OTP to exactly the address the user typed. Raises HTTPException(503) on failure."""
+    if not settings.smtp_configured:
+        if settings.DEV_LOG_OTP:  # explicit, development-only opt-in; impossible when ENV=production
+            print(f"[dev] OTP for {to} ({purpose}): {code}")
+            return
+        log.error("Email is not configured (set BREVO_API_KEY, or SMTP_USER and SMTP_PASSWORD)")
+        raise HTTPException(503, "Email service isn't configured on the server. Please try again later.")
+    subject, page, text = render_otp_email(code, purpose, settings.OTP_TTL_MINUTES)
     try:
-        _send(msg)
+        _deliver(to, subject, page, text)
     except smtplib.SMTPAuthenticationError:
         log.error("SMTP authentication failed — check SMTP_USER / SMTP_PASSWORD (Gmail needs an App Password)")
         raise HTTPException(503, "Couldn't send the verification email. Please try again later.")
+    except urllib.error.HTTPError as exc:  # Brevo rejected it (bad key, unverified sender...): log the status only
+        log.error("Email API rejected the message: HTTP %s", exc.code)
+        raise HTTPException(503, "Couldn't send the verification email. Please try again later.")
     except (smtplib.SMTPException, OSError) as exc:  # never include the code in logs
-        log.error("SMTP send failed: %s", type(exc).__name__)
+        log.error("Email send failed: %s", type(exc).__name__)
         raise HTTPException(503, "Couldn't send the verification email. Please try again later.")
 
 
@@ -140,13 +168,6 @@ def notify_admin_new_user(name: str, email: str, when: datetime) -> None:
         return
     try:
         subject, page, text = render_admin_new_user_email(name, email, when)
-        msg = EmailMessage()
-        msg["Subject"] = subject
-        from_name, addr = parseaddr(settings.MAIL_FROM)
-        msg["From"] = formataddr((from_name or settings.APP_NAME, addr or settings.SMTP_USER))
-        msg["To"] = to
-        msg.set_content(text)
-        msg.add_alternative(page, subtype="html")
-        _send(msg)
+        _deliver(to, subject, page, text)
     except Exception as exc:  # noqa: BLE001 - deliberately broad, see docstring
         log.error("Admin notification email failed: %s", type(exc).__name__)

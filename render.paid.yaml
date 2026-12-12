@@ -1,0 +1,39 @@
+# Render blueprint (PAID Starter plan: persistent disk + Gmail SMTP). The free blueprint is render.yaml.
+  - type: web
+    name: signal-clone-api
+    runtime: python
+    rootDir: backend
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    numInstances: 1            # WebSocket registry is in-memory: keep a single instance
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.4
+      - key: ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SMTP_USER
+        sync: false                  # set in the Render dashboard (your Gmail address)
+      - key: SMTP_PASSWORD
+        sync: false                  # Gmail App Password — never commit
+      - key: MAIL_FROM
+        sync: false
+      - key: ADMIN_NOTIFICATION_EMAIL
+        sync: false                  # private admin address for new-registration alerts
+      - key: SEED_SAMPLE_DATA
+        value: "true"                # 2 sample users so reviewers can try the app at once
+      - key: SAMPLE_PASSWORD
+        sync: false                  # choose one in the Render dashboard (8+ chars, upper, lower, digit)
+      - key: DATABASE_URL
+        value: sqlite:////var/data/signal.db
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: CORS_ORIGINS
+        value: https://YOUR-APP.vercel.app      # <- set to your Vercel URL
+    disk:
+      name: signal-data
+      mountPath: /var/data
+      sizeGB: 1

@@ -36,7 +36,10 @@ class Settings:
     MAX_STATUS_MEDIA_BYTES: int = int(os.getenv("MAX_STATUS_MEDIA_MB", "25")) * 1024 * 1024
     MAX_UPLOAD_BYTES: int = int(os.getenv("MAX_UPLOAD_MB", "10")) * 1024 * 1024
 
-    # Email / SMTP
+    # Email. Either an HTTPS email API (BREVO_API_KEY: works on hosts that block SMTP ports, e.g. Render free)
+    # or classic SMTP (Gmail by default). If BREVO_API_KEY is set it is used and SMTP is ignored.
+    BREVO_API_KEY: str = os.getenv("BREVO_API_KEY", "").strip()
+    BREVO_API_URL: str = os.getenv("BREVO_API_URL", "https://api.brevo.com/v3/smtp/email")
     SMTP_HOST: str = os.getenv("SMTP_HOST", "smtp.gmail.com")
     SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
     SMTP_SECURITY: str = os.getenv("SMTP_SECURITY", "starttls").lower()
@@ -61,7 +64,8 @@ class Settings:
 
     @property
     def smtp_configured(self) -> bool:
-        return bool(self.SMTP_HOST and self.SMTP_USER and self.SMTP_PASSWORD)
+        """True when ANY email transport is configured (name kept for older call sites)."""
+        return bool(self.BREVO_API_KEY or (self.SMTP_HOST and self.SMTP_USER and self.SMTP_PASSWORD))
 
 
 settings = Settings()

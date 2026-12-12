@@ -1,16 +1,18 @@
-# Render blueprint for the API. The frontend goes to Vercel (see README).
-# NOTE: persistent disks require a paid Render plan; on a free plan SQLite data is wiped on redeploy
-# (users and chats are lost).
+# Render blueprint for the API on the FREE plan. The frontend goes to Vercel (see README).
+# Free plan notes:
+#  * Render blocks SMTP ports here, so email is sent through Brevo's HTTPS API (BREVO_API_KEY).
+#  * No persistent disk: SQLite lives in /tmp and is wiped when the service restarts or sleeps
+#    (it sleeps after ~15 min without traffic). Sample users are re-created on every start.
+#  * For persistent data use render.paid.yaml (Starter plan + disk).
 services:
   - type: web
     name: signal-clone-api
     runtime: python
     rootDir: backend
-    plan: starter
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
-    numInstances: 1            # WebSocket registry is in-memory: keep a single instance
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.4
@@ -18,12 +20,10 @@ services:
         value: production
       - key: JWT_SECRET
         generateValue: true
-      - key: SMTP_USER
-        sync: false                  # set in the Render dashboard (your Gmail address)
-      - key: SMTP_PASSWORD
-        sync: false                  # Gmail App Password — never commit
+      - key: BREVO_API_KEY
+        sync: false                  # Brevo API key (never commit)
       - key: MAIL_FROM
-        sync: false
+        sync: false                  # e.g. Signal Clone <you@gmail.com>, must be a verified Brevo sender
       - key: ADMIN_NOTIFICATION_EMAIL
         sync: false                  # private admin address for new-registration alerts
       - key: SEED_SAMPLE_DATA
@@ -31,12 +31,10 @@ services:
       - key: SAMPLE_PASSWORD
         sync: false                  # choose one in the Render dashboard (8+ chars, upper, lower, digit)
       - key: DATABASE_URL
-        value: sqlite:////var/data/signal.db
+        value: sqlite:////tmp/signal.db
       - key: UPLOAD_DIR
-        value: /var/data/uploads
+        value: /tmp/uploads
+      - key: STATUS_MEDIA_DIR
+        value: /tmp/status_media
       - key: CORS_ORIGINS
         value: https://YOUR-APP.vercel.app      # <- set to your Vercel URL
-    disk:
-      name: signal-data
-      mountPath: /var/data
-      sizeGB: 1
