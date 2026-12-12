@@ -38,7 +38,7 @@ class Settings:
 
     # Email. Either an HTTPS email API (BREVO_API_KEY: works on hosts that block SMTP ports, e.g. Render free)
     # or classic SMTP (Gmail by default). If BREVO_API_KEY is set it is used and SMTP is ignored.
-    BREVO_API_KEY: str = os.getenv("BREVO_API_KEY", "").strip()
+    BREVO_API_KEY: str = "".join(os.getenv("BREVO_API_KEY", "").split()).strip("'\"")  # drop stray spaces, line breaks, quotes
     BREVO_API_URL: str = os.getenv("BREVO_API_URL", "https://api.brevo.com/v3/smtp/email")
     SMTP_HOST: str = os.getenv("SMTP_HOST", "smtp.gmail.com")
     SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
