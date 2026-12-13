@@ -38,4 +38,4 @@ services:
       - key: STATUS_MEDIA_DIR
         value: /tmp/status_media
       - key: CORS_ORIGINS
-        value: https://YOUR-APP.vercel.app      # <- set to your Vercel URL
+        value:  https://signal-messenger-seven.vercel.app     # <- set to your Vercel URL
