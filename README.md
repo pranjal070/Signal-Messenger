@@ -25,7 +25,7 @@
 It was built for the Arcfront (Scaler AI Labs) round-2 assignment: a production-quality messenger with a Next.js frontend, a FastAPI backend, SQLite or Postgres storage and WebSockets, plus the bonus items (attachments, reactions, replies, disappearing messages, dark mode, responsive design and keyboard shortcuts).
 
 > Independent demo project with original code, not affiliated with Signal Foundation. Messages are stored in the database (SQLite locally, Postgres when hosted) and are **not** end-to-end encrypted.
-> **Live link:** _add after deploying_. See [Deployment](#-deployment).
+> **Live link:** https://signal-messenger-seven.vercel.app (free hosting: the first request after idle can take about 50 seconds to wake the server)
 
 ---
 
