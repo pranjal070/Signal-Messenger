@@ -206,12 +206,6 @@ Prepared but **not yet deployed**. No live URL is claimed.
 
 ---
 
-## ⚠️ Limitations
-
-- Not end-to-end encrypted. The in-memory WebSocket registry means a single backend process (Redis pub/sub is the next step to scale). On the free hosting, uploaded files are not persisted.
-- Login lockout is in memory and resets on restart. There is no per-IP rate limiting.
-- Voice and video calls are placeholders, so blocking does not affect calls yet (the block rules live in one helper, `services/relations.py`, ready for calls to reuse).
-- Uploaded files are served by unguessable URL, with no virus scanning.
 
 ---
 
