@@ -6,7 +6,7 @@ import tempfile
 tmp = tempfile.mkdtemp()
 os.environ["JWT_SECRET"] = "test-secret-" + "x" * 40
 os.environ["OTP_RESEND_COOLDOWN_SECONDS"] = "30"
-os.environ["DATABASE_URL"] = f"sqlite:///{tmp}/test.db"
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tmp}/test.db"  # set TEST_DATABASE_URL to run on Postgres
 os.environ["UPLOAD_DIR"] = f"{tmp}/uploads"
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 sys.path.insert(0, os.path.dirname(__file__))
@@ -84,8 +84,10 @@ with TestClient(app) as c:
     check("admin email never in API response", "admin@example.org" not in str(reg))
     check("duplicate registration sends no admin mail", c.post("/api/auth/register", json={"signup_token": st, "display_name": "Again", "password": "Str0ng!Pass"}).status_code == 409 and len(ADMIN) == 1)
     check("register returns token + user", "access_token" in reg and reg["user"]["email"] == em and reg["user"]["email_verified"])
-    import sqlite3
-    row = sqlite3.connect(f"{tmp}/test.db").execute("select password_hash from users where email=?", (em,)).fetchone()
+    from sqlalchemy import text
+    from app.database import engine
+    with engine.connect() as con:
+        row = con.execute(text("select password_hash from users where email=:e"), {"e": em}).fetchone()
     check("password stored as bcrypt hash", row[0].startswith("$2") and "Str0ng" not in row[0])
     check("existing email can't re-register", c.post("/api/auth/register/request-otp", json={"email": em}).status_code == 409)
     check("login with new password", c.post("/api/auth/login", json={"email": em, "password": "Str0ng!Pass"}).status_code == 200)
@@ -115,7 +117,8 @@ with TestClient(app) as c:
     # expiry
     em3 = "late@example.com"
     c.post("/api/auth/register/request-otp", json={"email": em3}); late = SENT[-1][1]
-    con = sqlite3.connect(f"{tmp}/test.db"); con.execute("update email_otps set expires_at='2000-01-01 00:00:00' where email=?", (em3,)); con.commit()
+    with engine.begin() as con:
+        con.execute(text("update email_otps set expires_at='2000-01-01 00:00:00' where email=:e"), {"e": em3})
     r = c.post("/api/auth/register/verify-otp", json={"email": em3, "otp": late})
     check("expired otp rejected", r.status_code == 400 and "expired" in r.json()["detail"])
     # forgot / reset password

@@ -9,7 +9,7 @@
 ![Tests](https://img.shields.io/badge/TESTS-203_CHECKS_PASSING-2EA44F?style=for-the-badge)
 
 ![Frontend](https://img.shields.io/badge/FRONTEND-NEXT.JS_14_·_TYPESCRIPT_·_TAILWIND-000000?style=for-the-badge)
-![Backend](https://img.shields.io/badge/BACKEND-FASTAPI_·_SQLALCHEMY_·_SQLITE-009688?style=for-the-badge)
+![Backend](https://img.shields.io/badge/BACKEND-FASTAPI_·_SQLALCHEMY_·_POSTGRES-009688?style=for-the-badge)
 ![Realtime](https://img.shields.io/badge/REAL--TIME-WEBSOCKETS-F5A623?style=for-the-badge)
 
 **Made by Pranjal Thakur** · [GitHub Repository](https://github.com/pranjal070/Signal-Messenger)
@@ -22,9 +22,9 @@
 
 **Signal Messenger Clone** is a full-stack, Signal-inspired messaging app with **real-time one-to-one and group chat**, **email-OTP verified accounts**, **disappearing messages that start counting when read**, **message requests with silent blocking**, and **24-hour status updates with per-contact privacy**.
 
-It was built for the Arcfront (Scaler AI Labs) round-2 assignment: a production-quality messenger with a Next.js frontend, a FastAPI backend, SQLite storage and WebSockets, plus the bonus items (attachments, reactions, replies, disappearing messages, dark mode, responsive design and keyboard shortcuts).
+It was built for the Arcfront (Scaler AI Labs) round-2 assignment: a production-quality messenger with a Next.js frontend, a FastAPI backend, SQLite or Postgres storage and WebSockets, plus the bonus items (attachments, reactions, replies, disappearing messages, dark mode, responsive design and keyboard shortcuts).
 
-> Independent demo project with original code, not affiliated with Signal Foundation. Messages are stored in SQLite and are **not** end-to-end encrypted.
+> Independent demo project with original code, not affiliated with Signal Foundation. Messages are stored in the database (SQLite locally, Postgres when hosted) and are **not** end-to-end encrypted.
 > **Live link:** _add after deploying_. See [Deployment](#-deployment).
 
 ---
@@ -54,7 +54,7 @@ It was built for the Arcfront (Scaler AI Labs) round-2 assignment: a production-
 |---|---|
 | **Frontend** | Next.js 14 (App Router), TypeScript, Tailwind CSS, lucide-react |
 | **Backend** | Python, FastAPI, SQLAlchemy 2, PyJWT, bcrypt |
-| **Database** | SQLite (WAL mode, foreign keys enforced) with safe automatic migrations |
+| **Database** | SQLite locally (WAL mode, foreign keys enforced) or hosted Postgres (Neon) via `DATABASE_URL`, with safe automatic migrations |
 | **Real-time** | Native WebSockets (FastAPI / Starlette) |
 | **Email** | Gmail SMTP (`smtplib`, App Password) or Brevo HTTPS API for hosts that block SMTP |
 | **Testing** | Python smoke and scenario tests, Playwright browser checks |
@@ -139,7 +139,8 @@ npm run dev
 | `ENV` | `development` or `production` |
 | `SMTP_USER` · `SMTP_PASSWORD` · `MAIL_FROM` | Gmail address, app password and sender name |
 | `BREVO_API_KEY` | Optional. Sends email over HTTPS instead of SMTP (used on Render free) |
-| `DATABASE_URL` · `UPLOAD_DIR` · `STATUS_MEDIA_DIR` | Storage locations |
+| `DATABASE_URL` | SQLite by default; set a Postgres URL (e.g. Neon) for hosted, persistent data |
+| `UPLOAD_DIR` · `STATUS_MEDIA_DIR` | Where uploaded files are stored |
 | `CORS_ORIGINS` | Allowed frontend origins |
 | `ADMIN_NOTIFICATION_EMAIL` | Private address emailed on each new registration (blank = off) |
 | `SEED_SAMPLE_DATA` · `SAMPLE_PASSWORD` | Opt-in sample users |
@@ -153,9 +154,9 @@ npm run dev
 ## 🏗️ How It Works
 
 ```
-Browser A ── REST POST /messages ──▶ FastAPI ──▶ SQLite (message + one receipt per recipient)
+Browser A ── REST POST /messages ──▶ FastAPI ──▶ database (message + one receipt per recipient)
                                         └──▶ WebSocket manager ── "message.new" ──▶ Browser B
-Browser B ── REST POST /read ───────▶ FastAPI ──▶ SQLite ── "message.status" ──▶ Browser A (ticks turn to read)
+Browser B ── REST POST /read ───────▶ FastAPI ──▶ database ── "message.status" ──▶ Browser A (ticks turn to read)
                                         └──▶ starts the disappearing-message clock ── "message.expiry" ──▶ both
 ```
 
@@ -201,14 +202,14 @@ cd ../frontend && npx tsc --noEmit && npm run build
 
 Prepared but **not yet deployed**. No live URL is claimed.
 
-- **Backend → Render (free):** New → Blueprint → select this repo (`render.yaml`). Set `BREVO_API_KEY`, `MAIL_FROM`, `ADMIN_NOTIFICATION_EMAIL` and `SAMPLE_PASSWORD` in the dashboard; `JWT_SECRET` is generated. Render's free plan blocks SMTP, so OTP emails go through [Brevo](https://www.brevo.com)'s HTTPS API (free tier, `MAIL_FROM` must be a verified sender). The free plan has no disk: data lives in `/tmp` and is wiped on restart or after ~15 min idle (sample users are re-created on start). For persistent data and Gmail SMTP use `render.paid.yaml` (Starter plan with a disk). Keep **one instance**, because the WebSocket registry is in memory.
+- **Backend → Render (free):** New → Blueprint → select this repo (`render.yaml`). Set `DATABASE_URL` (a free [Neon](https://neon.tech) Postgres connection string), `BREVO_API_KEY`, `MAIL_FROM`, `ADMIN_NOTIFICATION_EMAIL` and `SAMPLE_PASSWORD` in the dashboard; `JWT_SECRET` is generated. Render's free plan blocks SMTP, so OTP emails go through [Brevo](https://www.brevo.com)'s HTTPS API (free tier, `MAIL_FROM` must be a verified sender). Accounts, chats and messages live in Neon, so they survive restarts and sleep. The free plan has no disk, so uploaded files (attachments, avatars, status photos) are kept in `/tmp` and are lost on restart; for those, and for Gmail SMTP, use `render.paid.yaml` (Starter plan with a disk). Keep **one instance**, because the WebSocket registry is in memory.
 - **Frontend → Vercel:** import the repo, set Root Directory to `frontend`, add `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_WS_URL`, then put the Vercel URL into the backend's `CORS_ORIGINS`.
 
 ---
 
 ## ⚠️ Limitations
 
-- Not end-to-end encrypted. SQLite and the in-memory WebSocket registry mean a single backend process (Postgres and Redis are the next step to scale).
+- Not end-to-end encrypted. The in-memory WebSocket registry means a single backend process (Redis pub/sub is the next step to scale). On the free hosting, uploaded files are not persisted.
 - Login lockout is in memory and resets on restart. There is no per-IP rate limiting.
 - Voice and video calls are placeholders, so blocking does not affect calls yet (the block rules live in one helper, `services/relations.py`, ready for calls to reuse).
 - Uploaded files are served by unguessable URL, with no virus scanning.

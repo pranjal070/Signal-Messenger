@@ -81,7 +81,8 @@ def _send_brevo(to: str, subject: str, page: str, text: str) -> None:
                        "subject": subject, "htmlContent": page, "textContent": text}).encode()
     req = urllib.request.Request(settings.BREVO_API_URL, data=body, method="POST",
                                  headers={"api-key": settings.BREVO_API_KEY, "content-type": "application/json",
-                                          "accept": "application/json"})
+                                          "accept": "application/json",
+                                          "user-agent": "signal-clone/1.0"})
     with urllib.request.urlopen(req, timeout=15) as resp:  # raises HTTPError (an OSError) on 4xx/5xx
         resp.read()
 
@@ -116,7 +117,14 @@ def send_otp_email(to: str, code: str, purpose: str) -> None:
         log.error("SMTP authentication failed — check SMTP_USER / SMTP_PASSWORD (Gmail needs an App Password)")
         raise HTTPException(503, "Couldn't send the verification email. Please try again later.")
     except urllib.error.HTTPError as exc:  # Brevo rejected it (bad key, unverified sender...): log the status only
-        log.error("Email API rejected the message: HTTP %s", exc.code)
+        try:  # Brevo's error JSON ({"code","message"}) holds no secrets and says exactly what is wrong
+            detail = json.loads(exc.read().decode("utf-8", "replace")).get("message", "")[:200]
+        except Exception:
+            detail = ""
+        log.error("Email API rejected the message: HTTP %s %s", exc.code, detail)
+        if exc.code == 401:  # shape of the configured key only (never the key itself) to help spot a bad paste
+            k = settings.BREVO_API_KEY
+            log.error("BREVO_API_KEY check: length=%d, starts_with_xkeysib=%s", len(k), k.startswith("xkeysib-"))
         raise HTTPException(503, "Couldn't send the verification email. Please try again later.")
     except (smtplib.SMTPException, OSError) as exc:  # never include the code in logs
         log.error("Email send failed: %s", type(exc).__name__)

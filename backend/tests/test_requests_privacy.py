@@ -7,7 +7,7 @@ import tempfile
 
 PHASE = sys.argv[1] if len(sys.argv) > 1 else "1"
 tmp = os.environ.get("RP_TMP") or tempfile.mkdtemp()
-os.environ.update(JWT_SECRET="test-secret-" + "x" * 40, DATABASE_URL=f"sqlite:///{tmp}/rp.db", UPLOAD_DIR=f"{tmp}/uploads",
+os.environ.update(JWT_SECRET="test-secret-" + "x" * 40, DATABASE_URL=os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tmp}/rp.db", UPLOAD_DIR=f"{tmp}/uploads",
                   STATUS_MEDIA_DIR=f"{tmp}/status_media")
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 

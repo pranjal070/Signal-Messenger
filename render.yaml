@@ -1,9 +1,10 @@
 # Render blueprint for the API on the FREE plan. The frontend goes to Vercel (see README).
 # Free plan notes:
 #  * Render blocks SMTP ports here, so email is sent through Brevo's HTTPS API (BREVO_API_KEY).
-#  * No persistent disk: SQLite lives in /tmp and is wiped when the service restarts or sleeps
-#    (it sleeps after ~15 min without traffic). Sample users are re-created on every start.
-#  * For persistent data use render.paid.yaml (Starter plan + disk).
+#  * The service has no persistent disk, so the DATABASE lives in a free hosted Postgres (Neon). Accounts, chats and
+#    messages survive restarts, sleeps and redeploys. Paste the Neon connection string into DATABASE_URL on Render.
+#  * Uploaded files (chat attachments, avatars, status photos) are still on the server's /tmp, so they are lost on restart.
+#  * For files that persist too, use render.paid.yaml (Starter plan + disk).
 services:
   - type: web
     name: signal-clone-api
@@ -31,11 +32,10 @@ services:
       - key: SAMPLE_PASSWORD
         sync: false                  # choose one in the Render dashboard (8+ chars, upper, lower, digit)
       - key: DATABASE_URL
-        value: sqlite:////tmp/signal.db
+        sync: false                  # your free Neon Postgres connection string (paste in the Render dashboard)
       - key: UPLOAD_DIR
         value: /tmp/uploads
       - key: STATUS_MEDIA_DIR
         value: /tmp/status_media
       - key: CORS_ORIGINS
-        value: https://signal-messenger-seven.vercel.app/
-             # <- set to your Vercel URL
+        value: https://YOUR-APP.vercel.app      # <- set to your Vercel URL

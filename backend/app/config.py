@@ -19,6 +19,16 @@ def _bool(name: str, default: bool) -> bool:
     return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
 
 
+def normalize_db_url(url: str) -> str:
+    """Hosted providers hand out postgres:// or postgresql:// URLs; SQLAlchemy needs the driver we ship (psycopg 3).
+    Surrounding spaces/quotes from a dashboard paste are dropped. SQLite URLs pass through untouched."""
+    url = url.strip().strip("'\"")
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 class Settings:
     ENV: str = os.getenv("ENV", "development").lower()
     IS_PROD: bool = ENV == "production"
@@ -27,7 +37,9 @@ class Settings:
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_DAYS: float = float(os.getenv("ACCESS_TOKEN_DAYS", "7"))
 
-    DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'signal.db'}")
+    # SQLite by default (local dev, tests). For a hosted Postgres (Neon, Supabase, Render...) set DATABASE_URL to the
+    # connection string it gives you: "postgres://" and "postgresql://" are rewritten to the psycopg 3 driver.
+    DATABASE_URL: str = normalize_db_url(os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'signal.db'}"))
     UPLOAD_DIR: Path = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads"))).resolve()
     CORS_ORIGINS: list[str] = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if o.strip()]
     # Status photos/videos live OUTSIDE the public /uploads folder and are served only by an authenticated,
@@ -38,7 +50,7 @@ class Settings:
 
     # Email. Either an HTTPS email API (BREVO_API_KEY: works on hosts that block SMTP ports, e.g. Render free)
     # or classic SMTP (Gmail by default). If BREVO_API_KEY is set it is used and SMTP is ignored.
-    BREVO_API_KEY: str = os.getenv("BREVO_API_KEY", "").strip()
+    BREVO_API_KEY: str = "".join(os.getenv("BREVO_API_KEY", "").split()).strip("'\"")  # drop stray spaces, line breaks, quotes
     BREVO_API_URL: str = os.getenv("BREVO_API_URL", "https://api.brevo.com/v3/smtp/email")
     SMTP_HOST: str = os.getenv("SMTP_HOST", "smtp.gmail.com")
     SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))

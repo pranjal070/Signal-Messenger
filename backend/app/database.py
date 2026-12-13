@@ -1,16 +1,20 @@
-"""SQLAlchemy engine/session setup. SQLite with FK enforcement + WAL for concurrent readers."""
+"""SQLAlchemy engine/session setup. SQLite (FK enforcement + WAL) locally, or hosted Postgres via DATABASE_URL."""
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import settings
 
-connect_args = {"check_same_thread": False} if settings.DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(settings.DATABASE_URL, connect_args=connect_args)
+IS_SQLITE = settings.DATABASE_URL.startswith("sqlite")
+if IS_SQLITE:
+    engine = create_engine(settings.DATABASE_URL, connect_args={"check_same_thread": False})
+else:
+    # pool_pre_ping + recycle: serverless Postgres (Neon) closes idle connections, so test one before use.
+    engine = create_engine(settings.DATABASE_URL, pool_pre_ping=True, pool_recycle=300, pool_size=5, max_overflow=5)
 
 
 @event.listens_for(engine, "connect")
 def _sqlite_pragmas(dbapi_conn, _):
-    if settings.DATABASE_URL.startswith("sqlite"):
+    if IS_SQLITE:
         cur = dbapi_conn.cursor()
         cur.execute("PRAGMA foreign_keys=ON")
         cur.execute("PRAGMA journal_mode=WAL")
@@ -44,11 +48,11 @@ def ensure_schema() -> None:
         extra.append("ALTER TABLE conversations ADD COLUMN disappear_seconds INTEGER NOT NULL DEFAULT 0")
     mcols = {c["name"] for c in insp.get_columns("messages")}
     if "is_system" not in mcols:
-        extra.append("ALTER TABLE messages ADD COLUMN is_system BOOLEAN NOT NULL DEFAULT 0")
+        extra.append("ALTER TABLE messages ADD COLUMN is_system BOOLEAN NOT NULL DEFAULT FALSE")
     if "expires_in" not in mcols:
         extra.append("ALTER TABLE messages ADD COLUMN expires_in INTEGER")
     if "expires_at" not in mcols:
-        extra.append("ALTER TABLE messages ADD COLUMN expires_at DATETIME")
+        extra.append("ALTER TABLE messages ADD COLUMN expires_at TIMESTAMP")
     if "blocked_for_id" not in mcols:
         extra.append("ALTER TABLE messages ADD COLUMN blocked_for_id INTEGER REFERENCES users(id) ON DELETE SET NULL")
     if "statuses" in insp.get_table_names() and "media_name" not in {c["name"] for c in insp.get_columns("statuses")}:
@@ -61,7 +65,7 @@ def ensure_schema() -> None:
     if "password_hash" not in cols:
         stmts.append("ALTER TABLE users ADD COLUMN password_hash VARCHAR(100)")
     if "email_verified" not in cols:
-        stmts.append("ALTER TABLE users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT 0")
+        stmts.append("ALTER TABLE users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE")
     if "token_version" not in cols:
         stmts.append("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0")
     stmts.append("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email ON users (email)")
